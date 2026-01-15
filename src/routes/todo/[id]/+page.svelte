@@ -11,6 +11,9 @@
     import { page } from "$app/state";
     import { browser } from "$app/environment";
     import { createTodoStore } from "$lib/stores/todo-store.svelte";
+    import { dndzone, type DndEvent } from "svelte-dnd-action";
+    import { flip } from "svelte/animate";
+    import { GripVertical } from "lucide-svelte";
 
     let { data } = $props();
     const parentId = page.params.id;
@@ -61,6 +64,28 @@
     function goBack() {
         window.history.back();
     }
+
+    let isDragging = $state(false);
+    let localSubTodos = $state<any[]>([]);
+
+    $effect(() => {
+        if (subTodos && !isDragging) {
+            localSubTodos = $state.snapshot(subTodos);
+        }
+    });
+
+    function handleDndConsider(e: CustomEvent<DndEvent<any>>) {
+        isDragging = true;
+        localSubTodos = e.detail.items;
+    }
+
+    function handleDndFinalize(e: CustomEvent<DndEvent<any>>) {
+        isDragging = false;
+        localSubTodos = e.detail.items;
+        if (store) {
+            store.reorder(parentId, localSubTodos);
+        }
+    }
 </script>
 
 <svelte:head>
@@ -99,19 +124,34 @@
         </div>
     </form>
 
-    <div class="space-y-3">
+    <div
+        class="space-y-3 min-h-[50px]"
+        use:dndzone={{
+            items: localSubTodos,
+            flipDurationMs: 300,
+            dropTargetStyle: {},
+        }}
+        onconsider={handleDndConsider}
+        onfinalize={handleDndFinalize}
+    >
         {#if store}
-            {#each subTodos as todo (todo.id)}
+            {#each localSubTodos as todo (todo.id)}
                 <div
-                    transition:fly={{ y: 10, duration: 200 }}
+                    animate:flip={{ duration: 300 }}
                     class="group flex items-center gap-4 p-5 bg-surface rounded-2xl border border-transparent hover:border-border transition-all duration-200"
                 >
+                    <div
+                        class="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-30 transition-opacity"
+                    >
+                        <GripVertical size={18} />
+                    </div>
+
                     <button
                         onclick={() => store.toggle(todo.id)}
                         class="flex-shrink-0 transition-transform active:scale-90"
                     >
                         {#if todo.completed}
-                            <div class="text-accent" in:fade>
+                            <div class="text-accent">
                                 <CheckCircle
                                     size={24}
                                     fill="currentColor"

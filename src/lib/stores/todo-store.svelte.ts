@@ -215,6 +215,24 @@ export function createTodoStore(userId: string) {
             if (todo) {
                 ytodos.set(id, { ...todo, text, updatedAt: Date.now() });
             }
+        },
+        reorder: (parentId: string | null, reorderedItems: any[]) => {
+            const now = Date.now();
+            ydoc.transact(() => {
+                reorderedItems.forEach((item, index) => {
+                    const original = ytodos.get(item.id);
+                    if (original) {
+                        if (original.order !== index || original.parentId !== parentId) {
+                            ytodos.set(item.id, {
+                                ...original,
+                                parentId,
+                                order: index,
+                                updatedAt: now
+                            });
+                        }
+                    }
+                });
+            });
         }
     };
 }

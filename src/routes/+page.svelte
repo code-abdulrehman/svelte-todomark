@@ -21,6 +21,14 @@
     } from "lucide-svelte";
     import { goto } from "$app/navigation";
     import { browser } from "$app/environment";
+    import {
+        dndzone,
+        SOURCES,
+        TRIGGERS,
+        type DndEvent,
+    } from "svelte-dnd-action";
+    import { flip } from "svelte/animate";
+    import { GripVertical } from "lucide-svelte";
 
     let { data } = $props();
 
@@ -68,16 +76,76 @@
     function logout() {
         window.location.href = "/logout";
     }
+
+    let isDragging = $state(false);
+    let localNested = $state<any[]>([]);
+
+    $effect(() => {
+        if (store?.nested && !isDragging) {
+            // Using a simpler clone to ensure reactivity is preserved but items are static during drag
+            localNested = JSON.parse(JSON.stringify(store.nested));
+        }
+    });
+
+    // Recursive function to update items in a nested structure
+    function updateNestedItems(
+        list: any[],
+        parentId: string | null,
+        newItems: any[],
+    ): boolean {
+        if (parentId === null) {
+            localNested = newItems;
+            return true;
+        }
+        for (let item of list) {
+            if (item.id === parentId) {
+                item.children = newItems;
+                return true;
+            }
+            if (
+                item.children &&
+                updateNestedItems(item.children, parentId, newItems)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // DND Handlers
+    function handleDndConsider(
+        e: CustomEvent<DndEvent<any>>,
+        parentId: string | null = null,
+    ) {
+        isDragging = true;
+        updateNestedItems(localNested, parentId, e.detail.items);
+    }
+
+    function handleDndFinalize(
+        e: CustomEvent<DndEvent<any>>,
+        parentId: string | null = null,
+    ) {
+        isDragging = false;
+        const { items: newItems } = e.detail;
+        updateNestedItems(localNested, parentId, newItems);
+
+        if (store) {
+            store.reorder(parentId, newItems);
+        }
+    }
 </script>
 
 {#snippet todoItem(todo)}
-    <div
-        transition:fly={{ y: 10, duration: 200 }}
-        class="group flex flex-col gap-1"
-    >
+    <div class="group flex flex-col gap-1">
         <div
-            class="flex items-center gap-4 p-5 bg-surface rounded-3xl border border-transparent hover:border-border transition-all duration-200"
+            class="flex items-center gap-3 p-5 bg-surface rounded-3xl border border-transparent hover:border-border transition-all duration-200"
         >
+            <div
+                class="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-30 transition-opacity"
+            >
+                <GripVertical size={20} />
+            </div>
+
             <button
                 onclick={(e) => {
                     e.stopPropagation();
@@ -86,7 +154,7 @@
                 class="flex-shrink-0 transition-transform active:scale-90"
             >
                 {#if todo.completed}
-                    <div class="text-accent" in:fade>
+                    <div class="text-accent">
                         <CheckCircle
                             size={28}
                             fill="currentColor"
@@ -224,10 +292,22 @@
         </div>
     </form>
 
-    <div class="space-y-4">
+    <div
+        class="space-y-4 min-h-[100px]"
+        use:dndzone={{
+            items: localNested,
+            flipDurationMs: 300,
+            type: "root",
+            dropTargetStyle: {},
+        }}
+        onconsider={(e) => handleDndConsider(e)}
+        onfinalize={(e) => handleDndFinalize(e)}
+    >
         {#if store}
-            {#each store.nested as todo (todo.id)}
-                {@render todoItem(todo)}
+            {#each localNested as todo (todo.id)}
+                <div animate:flip={{ duration: 300 }}>
+                    {@render todoItem(todo)}
+                </div>
             {:else}
                 <div class="text-center py-24 opacity-30" in:fade>
                     <p class="text-2xl font-bold italic tracking-tight">

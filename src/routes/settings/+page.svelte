@@ -85,9 +85,6 @@
     </section>
 
     <section>
-        {
-            data.user?.email
-        }
         <h2 class="text-sm font-bold uppercase tracking-widest opacity-40 mb-6">
             Security
         </h2>
