@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #111111;
+  --color-secondary: #666666;
+  --color-accent: #007aff;
+  --color-background: #ffffff;
+  --color-surface: #f2f2f7;
+  --color-border: #e5e5e5;
+  
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+}
+
+@layer base {
+  body {
+    @apply bg-background text-primary font-sans antialiased;
+  }
+}
+
+.dark {
+  --color-primary: #ffffff;
+  --color-secondary: #8e8e93;
+  --color-background: #000000;
+  --color-surface: #1c1c1e;
+  --color-border: #2c2c2e;
+  --color-accent: #0a84ff;
+}
+
+/* Custom transitions for a "premium" feel */
+.transition-all {
+  transition-property: all;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 200ms;
+}
